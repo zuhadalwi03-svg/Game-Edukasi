@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Game Edukasi Bencana Alam</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ font-family:Poppins,Arial;
+ height:100vh;
+ overflow:hidden;
+}
+#bg{
+ position:fixed;
+ width:100%;
+ height:100%;
+ background-size:cover;
+ background-position:center;
+ animation:zoomBg 15s infinite alternate;
+ z-index:-1;
+}
+@keyframes zoomBg{from{transform:scale(1)}to{transform:scale(1.1)}}
+
+/* ===== BOX UMUM ===== */
+.box{
+ background:rgba(255,255,255,.93);
+ width:900px;
+ padding:25px;
+ border-radius:20px;
+ margin:auto;
+ margin-top:6vh;
+ animation:fade .6s;
+}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+
+/* ===== LOGIN ===== */
+.login input{
+ width:100%;
+ padding:12px;
+ margin:10px 0;
+ border-radius:8px;
+ border:1px solid #ccc;
+}
+.btn{
+ width:100%;
+ padding:12px;
+ margin-top:10px;
+ border:none;
+ border-radius:25px;
+ background:#1a73e8;
+ color:#fff;
+ font-size:16px;
+ cursor:pointer;
+}
+.btn.alt{background:#ff8c00}
+
+/* ===== QUIZ ===== */
+.game-content{display:flex}
+.character{width:220px}
+.character img{width:100%;animation:float 3s infinite}
+@keyframes float{0%{transform:translateY(0)}50%{transform:translateY(-10px)}100%{transform:translateY(0)}}
+.quiz{margin-left:20px;width:100%}
+.answer{background:#00b4d8;color:white;padding:12px;border-radius:30px;margin:8px 0;cursor:pointer}
+.correct{background:#2ecc71!important}
+.wrong{background:#e74c3c!important}
+
+/* ===== LABIRIN ===== */
+canvas{
+ background:#fff;
+ border-radius:15px;
+ display:block;
+ margin:auto;
+ box-shadow:0 10px 25px rgba(0,0,0,.3);
+}
+</style>
+</head>
+
+<body>
+
+<div id="bg"></div>
+
+<audio id="benar" src="benar.mp3"></audio>
+<audio id="salah" src="salah.mp3"></audio>
+
+<!-- LOGIN -->
+<div class="box login" id="login">
+ <h2>Masuk</h2>
+ <input placeholder="Email">
+ <input type="password" placeholder="Password">
+ <button class="btn" onclick="menu()">Login</button>
+</div>
+
+<!-- MENU -->
+<div class="box" id="menu" style="display:none;text-align:center">
+ <h2>🎮 Pilih Game</h2>
+ <button class="btn" onclick="startQuiz()">📚 Quiz Bencana Alam</button>
+ <button class="btn alt" onclick="startMaze()">🧯 Labirin Pemadam Kebakaran</button>
+</div>
+
+<!-- QUIZ -->
+<div class="box" id="quizBox" style="display:none">
+ <h2>Quiz Bencana Alam</h2>
+ <div class="game-content">
+  <div class="character"><img src="orang.png"></div>
+  <div class="quiz">
+   <div id="bubble">Yuk jawab dengan benar 😊</div>
+   <div id="question"></div>
+   <div id="answers"></div>
+  </div>
+ </div>
+</div>
+
+<!-- LABIRIN -->
+<div class="box" id="mazeBox" style="display:none;text-align:center">
+ <h2>🧯 Padamkan Api!</h2>
+ <p>Gunakan tombol panah ⬆⬇⬅➡</p>
+ <canvas id="maze" width="560" height="350"></canvas>
+</div>
+
+<script>
+/* ===== UMUM ===== */
+const bg=document.getElementById("bg");
+function menu(){
+ document.getElementById("login").style.display="none";
+ document.getElementById("menu").style.display="block";
+ bg.style.backgroundImage="url('bg-gempa.jpg')";
+}
+
+/* ===== QUIZ ===== */
+const quiz=[
+{q:"Apa yang harus dilakukan saat gempa?",bg:"bg-gempa.jpg",a:[["Berlindung di bawah meja",1],["Lari ke lift",0],["Dekat kaca",0]]},
+{q:"Tanda tsunami adalah?",bg:"bg-tsunami.jpg",a:[["Air laut surut",1],["Hujan deras",0],["Angin",0]]},
+{q:"Banjir terjadi karena?",bg:"bg-banjir.jpg",a:[["Hujan lama",1],["Gempa",0],["Gunung",0]]},
+{q:"Saat kebakaran?",bg:"bg-kebakaran.jpg",a:[["Selamatkan diri",1],["Ambil barang",0],["Bersembunyi",0]]}
+];
+
+let qi=0,skor=0;
+const qEl=document.getElementById("question");
+const aEl=document.getElementById("answers");
+const bubble=document.getElementById("bubble");
+
+function startQuiz(){
+ document.getElementById("menu").style.display="none";
+ document.getElementById("quizBox").style.display="block";
+ loadQuiz();
+}
+function loadQuiz(){
+ bg.style.backgroundImage=`url('${quiz[qi].bg}')`;
+ qEl.innerHTML="<h3>"+quiz[qi].q+"</h3>";
+ aEl.innerHTML="";
+ quiz[qi].a.forEach(j=>{
+  const d=document.createElement("div");
+  d.className="answer";
+  d.textContent=j[0];
+  d.onclick=()=>{
+   if(j[1]){skor++;d.classList.add("correct");benar.play();}
+   else{d.classList.add("wrong");salah.play();}
+   setTimeout(()=>{
+    qi++;
+    qi<quiz.length?loadQuiz():finishQuiz();
+   },700);
+  };
+  aEl.appendChild(d);
+ });
+}
+function finishQuiz(){
+ const nilai=Math.round(skor/quiz.length*100);
+ qEl.innerHTML=`<h2>Nilai Kamu: ${nilai}</h2>`;
+ bubble.textContent="Terima kasih sudah belajar 🙌";
+ aEl.innerHTML=`<button class="btn" onclick="location.reload()">Main Lagi</button>`;
+}
+
+/* ===== LABIRIN ===== */
+const cvs=document.getElementById("maze");
+const ctx=cvs.getContext("2d");
+const tile=35;
+const mazeMap=[
+[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+[1,0,0,0,1,0,0,0,0,0,1,0,0,0,0,1],
+[1,0,1,0,1,0,1,1,1,0,1,0,1,1,0,1],
+[1,0,1,0,0,0,0,0,1,0,0,0,0,1,0,1],
+[1,0,1,1,1,1,1,0,1,1,1,1,0,1,0,1],
+[1,0,0,0,0,0,1,0,0,0,0,1,0,0,0,1],
+[1,1,1,1,1,0,1,1,1,1,0,1,1,1,0,1],
+[1,0,0,0,1,0,0,0,0,1,0,0,0,1,0,1],
+[1,0,1,0,1,1,1,1,0,1,1,1,0,1,0,1],
+[1,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1],
+[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+];
+let p={x:1,y:1},f={x:14,y:9};
+
+function startMaze(){
+ document.getElementById("menu").style.display="none";
+ document.getElementById("mazeBox").style.display="block";
+ bg.style.backgroundImage="url('bg-kebakaran.jpg')";
+ drawMaze();
+}
+function drawMaze(){
+ ctx.clearRect(0,0,cvs.width,cvs.height);
+ for(let y=0;y<mazeMap.length;y++)
+  for(let x=0;x<mazeMap[y].length;x++)
+   if(mazeMap[y][x]){ctx.fillStyle="#000";ctx.fillRect(x*tile,y*tile,tile,tile);}
+ ctx.font="28px Arial";
+ ctx.fillText("🧯",p.x*tile+5,p.y*tile+28);
+ ctx.fillText("🔥",f.x*tile+5,f.y*tile+28);
+}
+function move(dx,dy){
+ if(mazeMap[p.y+dy][p.x+dx]==0){p.x+=dx;p.y+=dy;}
+ if(p.x==f.x&&p.y==f.y){alert("API BERHASIL DIPADAMKAN!");location.reload();}
+ drawMaze();
+}
+document.addEventListener("keydown",e=>{
+ if(document.getElementById("mazeBox").style.display=="block"){
+  if(e.key=="ArrowUp")move(0,-1);
+  if(e.key=="ArrowDown")move(0,1);
+  if(e.key=="ArrowLeft")move(-1,0);
+  if(e.key=="ArrowRight")move(1,0);
+ }
+});
+</script>
+
+</body>
+</html>
